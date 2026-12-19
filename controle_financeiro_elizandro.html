@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Controle Financeiro — Elizandro</title>
+  <meta name="theme-color" content="#0f172a" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Animações suaves */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.05); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .pulse-ring {
+      animation: pulse-ring 1.8s ease-in-out infinite;
+    }
+    /* Ocultar barra de rolagem horizontal em filtros */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Padding seguro para iPhone / mobile nav */
+    .safe-bottom {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
+    }
+  </style>
+</head>
+<body class="text-slate-900 antialiased min-h-screen flex justify-center">
+
+  <!-- Container Mobile-First -->
+  <div class="w-full max-w-md bg-slate-50 min-h-screen shadow-2xl relative flex flex-col">
+
+    <!-- Cabeçalho Superior -->
+    <header class="bg-slate-900 text-white px-5 pt-5 pb-6 rounded-b-3xl shadow-md">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-400 font-medium tracking-wide uppercase">Orçamento Mensal</p>
+          <h1 class="text-xl font-bold tracking-tight mt-0.5">Olá, Elizandro 👋</h1>
+        </div>
+        <button id="btn-month-badge" type="button" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-full">
+          Dez 2026
+        </button>
+      </div>
+
+      <!-- Card de Resumo dentro do Header -->
+      <div class="mt-5 bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/80 rounded-2xl p-4 shadow-inner">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs text-slate-400 font-medium">Saldo Restante do Mês</p>
+            <p id="summary-remaining" class="text-3xl font-extrabold tracking-tight mt-1 text-emerald-400">
+              R$ 3.000,00
+            </p>
+          </div>
+          <div class="text-right">
+            <span id="summary-savings-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Econ: 100%
+            </span>
+          </div>
+        </div>
+
+        <!-- Mini métricas -->
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-700/60">
+          <button type="button" id="btn-edit-income" class="text-left group focus:outline-none">
+            <p class="text-[11px] text-slate-400 flex items-center gap-1">
+              Renda <span class="text-slate-500 group-hover:text-emerald-400">✎</span>
+            </p>
+            <p id="summary-income" class="text-sm font-bold text-white mt-0.5">R$ 3.000,00</p>
+          </button>
+          <div class="text-left">
+            <p class="text-[11px] text-slate-400">Orçado</p>
+            <p id="summary-budgeted" class="text-sm font-bold text-sky-300 mt-0.5">R$ 2.854,00</p>
+          </div>
+          <div class="text-left">
+            <p class="text-[11px] text-slate-400">Gasto Real</p>
+            <p id="summary-spent" class="text-sm font-bold text-rose-300 mt-0.5">R$ 0,00</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botões de Ação Rápida -->
+      <div class="grid grid-cols-5 gap-2.5 mt-4">
+        <button id="btn-hero-scan" type="button" class="col-span-3 bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] transition text-slate-950 font-bold text-sm py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2">
+          <span class="text-lg">📸</span>
+          <span>Escanear Nota</span>
+        </button>
+        <button id="btn-hero-manual" type="button" class="col-span-2 bg-slate-800 hover:bg-slate-700 active:scale-[0.98] transition text-white font-semibold text-sm py-3 px-3 rounded-xl border border-slate-700 flex items-center justify-center gap-1.5">
+          <span>＋</span>
+          <span>Manual</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Input de câmera / galeria oculto -->
+    <input id="receipt-file-input" type="file" accept="image/*" capture="environment" class="hidden" />
+    <input id="receipt-gallery-input" type="file" accept="image/*" class="hidden" />
+
+    <!-- Conteúdo Principal com Abas -->
+    <main class="flex-1 px-4 pt-5 safe-bottom overflow-y-auto">
+
+      <!-- ABA 1: RESUMO / ORÇAMENTO -->
+      <section id="tab-resumo" class="space-y-4 animate-fade-in">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Gasto Real vs Planejado</h2>
+          <button id="btn-edit-limits" type="button" class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-full transition">
+            Ajustar Limites
+          </button>
+        </div>
+
+        <!-- Lista dinâmica de grupos e subcategorias -->
+        <div id="budget-categories-container" class="space-y-3"></div>
+      </section>
+
+      <!-- ABA 2: ESCANEAR -->
+      <section id="tab-escanear" class="hidden animate-fade-in space-y-4">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 text-center">
+          <div class="w-20 h-20 mx-auto rounded-full bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center text-4xl mb-4">
+            📸
+          </div>
+          <h2 class="text-lg font-bold text-slate-900">Leitura Inteligente de Nota</h2>
+          <p class="text-xs text-slate-500 mt-1.5 max-w-xs mx-auto leading-relaxed">
+            Tire uma foto do cupom fiscal ou nota. A Inteligência Artificial identifica o <strong>valor</strong>, o <strong>estabelecimento</strong>, a <strong>data</strong> e a <strong>categoria certa</strong> automaticamente.
+          </p>
+
+          <div class="mt-6 space-y-3">
+            <button id="btn-open-camera" type="button" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] transition text-slate-950 font-bold py-3.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+              Tirar Foto Agora
+            </button>
+
+            <button id="btn-open-gallery" type="button" class="w-full bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition text-slate-800 font-semibold py-3 px-4 rounded-xl border border-slate-200 flex items-center justify-center gap-2 text-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              Escolher da Galeria
+            </button>
+
+            <button id="btn-scan-manual" type="button" class="w-full text-emerald-700 font-semibold py-2.5 text-sm hover:underline">
+              Ou fazer lançamento manual sem foto
+            </button>
+          </div>
+        </div>
+
+        <!-- Dicas rápidas -->
+        <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200/80">
+          <p class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Dicas para uma leitura perfeita</p>
+          <ul class="text-xs text-slate-600 space-y-1.5">
+            <li class="flex items-start gap-2"><span class="text-emerald-600 font-bold">✓</span> Deixe o cupom esticado em local bem iluminado.</li>
+            <li class="flex items-start gap-2"><span class="text-emerald-600 font-bold">✓</span> Certifique-se de que o nome da loja e o <strong>Total</strong> estejam visíveis.</li>
+            <li class="flex items-start gap-2"><span class="text-emerald-600 font-bold">✓</span> Você poderá revisar e editar os dados antes de confirmar.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ABA 3: HISTÓRICO -->
+      <section id="tab-historico" class="hidden animate-fade-in space-y-4">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Histórico de Gastos</h2>
+          <span id="history-count-badge" class="text-xs font-semibold text-slate-500 bg-slate-200 px-2.5 py-0.5 rounded-full">0 itens</span>
+        </div>
+
+        <!-- Filtros por categoria -->
+        <div id="history-filters" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- Lista de lançamentos -->
+        <div id="history-list-container" class="space-y-2.5"></div>
+      </section>
+    </main>
+
+    <!-- Navegação Inferior Fixa (estilo App Bancário) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-6 py-2.5 flex items-center justify-around z-30 shadow-lg">
+      <button type="button" data-tab="resumo" class="nav-btn flex flex-col items-center gap-1 text-emerald-600 font-semibold transition px-3 py-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+        </svg>
+        <span class="text-[11px]">Resumo</span>
+      </button>
+
+      <button type="button" data-tab="escanear" class="nav-btn flex flex-col items-center -mt-6 transition">
+        <div class="w-14 h-14 rounded-full bg-slate-900 text-emerald-400 border-4 border-white shadow-xl flex items-center justify-center text-2xl hover:scale-105 active:scale-95 transition">
+          📸
+        </div>
+        <span class="text-[11px] font-semibold text-slate-600 mt-1">Escanear</span>
+      </button>
+
+      <button type="button" data-tab="historico" class="nav-btn flex flex-col items-center gap-1 text-slate-400 font-medium transition px-3 py-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+        </svg>
+        <span class="text-[11px]">Histórico</span>
+      </button>
+    </nav>
+
+    <!-- MODAL: Carregando IA -->
+    <div id="loading-overlay" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-6">
+      <div class="bg-white rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl">
+        <div class="relative w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+          <div class="absolute inset-0 rounded-full bg-emerald-400/30 pulse-ring"></div>
+          <div class="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center text-2xl shadow-lg">
+            🤖
+          </div>
+        </div>
+        <h3 class="text-base font-bold text-slate-900">Lendo Nota Fiscal...</h3>
+        <p class="text-xs text-slate-500 mt-1.5">A IA está extraindo o valor, o estabelecimento e identificando a categoria.</p>
+      </div>
+    </div>
+
+    <!-- MODAL: Confirmação / Edição de Gasto (via Foto ou Manual) -->
+    <div id="expense-modal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 hidden flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto animate-fade-in">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="expense-modal-title" class="text-lg font-bold text-slate-900">Confirmar Gasto</h3>
+          <button type="button" id="btn-close-expense-modal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200 font-bold">
+            ✕
+          </button>
+        </div>
+
+        <!-- Miniatura da foto (quando escaneado) -->
+        <div id="receipt-preview-box" class="hidden mb-4 bg-slate-100 rounded-xl p-2 flex items-center gap-3 border border-slate-200">
+          <img id="receipt-preview-img" src="" alt="Nota Fiscal" class="w-16 h-16 object-cover rounded-lg border border-slate-300" />
+          <div class="flex-1 min-w-0">
+            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+              ✨ Lido via IA
+            </span>
+            <p class="text-xs text-slate-600 mt-1 leading-tight">Confira se os valores e a categoria estão certos antes de salvar.</p>
+          </div>
+        </div>
+
+        <form id="expense-form" class="space-y-3.5">
+          <div>
+            <label for="input-amount" class="block text-xs font-bold text-slate-600 uppercase mb-1">Valor Total (R$)</label>
+            <input id="input-amount" type="number" step="0.01" min="0.01" required placeholder="0,00"
+              class="w-full text-2xl font-extrabold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div>
+            <label for="input-description" class="block text-xs font-bold text-slate-600 uppercase mb-1">Estabelecimento / Descrição</label>
+            <input id="input-description" type="text" required placeholder="Ex: Posto Ipiranga, Restaurante Sabor..."
+              class="w-full text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="input-date" class="block text-xs font-bold text-slate-600 uppercase mb-1">Data</label>
+              <input id="input-date" type="date" required
+                class="w-full text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label for="input-category" class="block text-xs font-bold text-slate-600 uppercase mb-1">Categoria</label>
+              <select id="input-category" required
+                class="w-full text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="aluguel_financiamento">🏠 Aluguel / Cond.</option>
+                <option value="energia_agua_internet">💡 Luz, Água, Gás, Net</option>
+                <option value="mercado">🛒 Supermercado / Feira</option>
+                <option value="fora">🍽️ Restaurante / Lanche</option>
+                <option value="combustivel">⛽ Combustível / Transp.</option>
+                <option value="ferramentas_manutencao">🔧 Manutenção / Ferr.</option>
+                <option value="assinaturas">📱 Assinaturas / Celular</option>
+                <option value="lazer">🎉 Lazer / Imprevistos</option>
+              </select>
+            </div>
+          </div>
+
+          <input id="input-is-photo" type="hidden" value="false" />
+
+          <button type="submit" class="w-full mt-2 bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] transition text-slate-950 font-extrabold py-3.5 rounded-xl shadow-lg shadow-emerald-500/20 text-sm">
+            Confirmar e Lançar
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: Editar Renda -->
+    <div id="income-modal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl animate-fade-in">
+        <h3 class="text-base font-bold text-slate-900 mb-3">Ajustar Renda Mensal</h3>
+        <form id="income-form" class="space-y-4">
+          <input id="input-income" type="number" step="0.01" min="0" required
+            class="w-full text-2xl font-extrabold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="flex gap-2">
+            <button type="button" id="btn-cancel-income" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm">Salvar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: Editar Limites Planejados -->
+    <div id="limits-modal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 hidden flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[88vh] flex flex-col animate-fade-in">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-900">Limites Planejados do Mês</h3>
+          <button type="button" id="btn-close-limits-modal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+        <form id="limits-form" class="overflow-y-auto space-y-3 pr-1 flex-1"></form>
+        <div class="pt-3 mt-2 border-t border-slate-100">
+          <button type="button" id="btn-save-limits" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl text-sm">
+            Salvar Novos Limites
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mensagem Toast (substitui alert) -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] hidden max-w-[90vw]">
+      <div id="toast-inner" class="bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-slate-700 flex items-center gap-2">
+        <span id="toast-text"></span>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO E DADOS PRÉ-CONFIGURADOS DO ORÇAMENTO DE ELIZANDRO
+    // =========================================================================
+    const STORAGE_KEY = 'elizandro_finance_app_v1';
+
+    const DEFAULT_STATE = {
+      income: 3000.00,
+      limits: {
+        aluguel_financiamento: 360.00,
+        energia_agua_internet: 730.00,
+        mercado: 700.00,
+        fora: 200.00,
+        combustivel: 400.00,
+        ferramentas_manutencao: 200.00,
+        assinaturas: 164.00,
+        lazer: 300.00,
+      },
+      expenses: [],
+    };
+
+    const CATEGORY_GROUPS = [
+      {
+        title: 'Moradia e Contas Fixas',
+        color: '#1a73e8',
+        items: [
+          { key: 'aluguel_financiamento', label: 'Aluguel / Financiamento / Condomínio', shortLabel: 'Aluguel / Cond.', icon: '🏠' },
+          { key: 'energia_agua_internet', label: 'Luz, Água, Gás e Internet', shortLabel: 'Luz, Água, Net', icon: '💡' },
+        ],
+      },
+      {
+        title: 'Alimentação',
+        color: '#34a853',
+        items: [
+          { key: 'mercado', label: 'Supermercado e Feira', shortLabel: 'Supermercado', icon: '🛒' },
+          { key: 'fora', label: 'Lanches, Delivery e Restaurantes', shortLabel: 'Restaurantes', icon: '🍽️' },
+        ],
+      },
+      {
+        title: 'Transporte e Trabalho',
+        color: '#f59e0b',
+        items: [
+          { key: 'combustivel', label: 'Combustível / Transporte', shortLabel: 'Combustível', icon: '⛽' },
+          { key: 'ferramentas_manutencao', label: 'Manutenção / Ferramentas', shortLabel: 'Manutenção', icon: '🔧' },
+        ],
+      },
+      {
+        title: 'Lazer e Diversos',
+        color: '#ef4444',
+        items: [
+          { key: 'assinaturas', label: 'Assinaturas e Celular', shortLabel: 'Assinaturas', icon: '📱' },
+          { key: 'lazer', label: 'Lazer e Imprevistos', shortLabel: 'Lazer', icon: '🎉' },
+        ],
+      },
+    ];
+
+    const FLAT_CATEGORIES = {};
+    CATEGORY_GROUPS.forEach((group) => {
+      group.items.forEach((item) => {
+        FLAT_CATEGORIES[item.key] = { ...item, groupTitle: group.title, groupColor: group.color };
+      });
+    });
+
+    // Estado em memória
+    let appState = loadState();
+    let currentFilter = 'all';
+
+    // =========================================================================
+    // PERSISTÊNCIA (LOCALSTORAGE)
+    // =========================================================================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          income: typeof parsed.income === 'number' ? parsed.income : DEFAULT_STATE.income,
+          limits: { ...DEFAULT_STATE.limits, ...(parsed.limits || {}) },
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+        };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        showToast('Erro ao salvar no armazenamento local.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // UTILITÁRIOS
+    // =========================================================================
+    function formatBRL(value) {
+      return Number(value || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      });
+    }
+
+    function formatDateBR(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function todayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      const text = document.getElementById('toast-text');
+      text.textContent = message;
+      inner.className = `text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border flex items-center gap-2 ${
+        type === 'error'
+          ? 'bg-rose-600 text-white border-rose-500'
+          : 'bg-slate-900 text-emerald-300 border-slate-700'
+      }`;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3000);
+    }
+
+    function updateMonthBadge() {
+      const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const now = new Date();
+      document.getElementById('btn-month-badge').textContent = `${months[now.getMonth()]} ${now.getFullYear()}`;
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO DO APP
+    // =========================================================================
+    function renderAll() {
+      renderSummary();
+      renderBudgetCategories();
+      renderHistoryFilters();
+      renderHistoryList();
+    }
+
+    function renderSummary() {
+      const totalBudgeted = Object.values(appState.limits).reduce((sum, v) => sum + Number(v || 0), 0);
+      const totalSpent = appState.expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const remaining = appState.income - totalSpent;
+      const savingsRate = appState.income > 0 ? Math.round((remaining / appState.income) * 100) : 0;
+
+      document.getElementById('summary-income').textContent = formatBRL(appState.income);
+      document.getElementById('summary-budgeted').textContent = formatBRL(totalBudgeted);
+      document.getElementById('summary-spent').textContent = formatBRL(totalSpent);
+
+      const remEl = document.getElementById('summary-remaining');
+      remEl.textContent = formatBRL(remaining);
+      remEl.className = `text-3xl font-extrabold tracking-tight mt-1 ${
+        remaining < 0 ? 'text-rose-400' : remaining < appState.income * 0.15 ? 'text-amber-300' : 'text-emerald-400'
+      }`;
+
+      const badge = document.getElementById('summary-savings-badge');
+      badge.textContent = `Econ: ${savingsRate}%`;
+      if (savingsRate < 0) {
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+      } else if (savingsRate >= 20) {
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      } else {
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      }
+    }
+
+    function renderBudgetCategories() {
+      const container = document.getElementById('budget-categories-container');
+      container.innerHTML = '';
+
+      const spentByCat = {};
+      appState.expenses.forEach((e) => {
+        spentByCat[e.category] = (spentByCat[e.category] || 0) + Number(e.amount || 0);
+      });
+
+      CATEGORY_GROUPS.forEach((group) => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3.5';
+
+        const header = document.createElement('div');
+        header.className = 'flex items-center gap-2';
+        header.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${group.color}"></span>
+          <h3 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">${group.title}</h3>
+        `;
+        card.appendChild(header);
+
+        group.items.forEach((item) => {
+          const spent = spentByCat[item.key] || 0;
+          const limit = Number(appState.limits[item.key] || 0);
+          const pct = limit > 0 ? Math.min(100, (spent / limit) * 100) : spent > 0 ? 100 : 0;
+          const isOver = spent > limit;
+          const isWarning = !isOver && limit > 0 && spent >= limit * 0.75;
+
+          const barColor = isOver ? 'bg-rose-500' : isWarning ? 'bg-amber-400' : 'bg-emerald-500';
+          const textColor = isOver ? 'text-rose-600' : isWarning ? 'text-amber-600' : 'text-slate-600';
+
+          const row = document.createElement('div');
+          row.className = 'space-y-1.5';
+          row.innerHTML = `
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-800 flex items-center gap-1.5">
+                <span>${item.icon}</span>
+                <span>${item.shortLabel}</span>
+              </span>
+              <span class="font-bold ${textColor}">
+                ${formatBRL(spent)} <span class="text-slate-400 font-medium">/ ${formatBRL(limit)}</span>
+              </span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-500 ${barColor}" style="width: ${pct}%"></div>
+            </div>
+            ${
+              isOver
+                ? `<p class="text-[11px] font-semibold text-rose-600">Passou ${formatBRL(spent - limit)} do limite!</p>`
+                : ''
+            }
+          `;
+          card.appendChild(row);
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    function renderHistoryFilters() {
+      const container = document.getElementById('history-filters');
+      container.innerHTML = '';
+
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.textContent = 'Todos';
+      allBtn.className = `shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full transition border ${
+        currentFilter === 'all'
+          ? 'bg-slate-900 text-white border-slate-900'
+          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+      }`;
+      allBtn.onclick = () => {
+        currentFilter = 'all';
+        renderHistoryFilters();
+        renderHistoryList();
+      };
+      container.appendChild(allBtn);
+
+      Object.values(FLAT_CATEGORIES).forEach((cat) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = `${cat.icon} ${cat.shortLabel}`;
+        btn.className = `shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full transition border ${
+          currentFilter === cat.key
+            ? 'bg-slate-900 text-white border-slate-900'
+            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+        }`;
+        btn.onclick = () => {
+          currentFilter = cat.key;
+          renderHistoryFilters();
+          renderHistoryList();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('history-list-container');
+      const countBadge = document.getElementById('history-count-badge');
+
+      const filtered =
+        currentFilter === 'all'
+          ? appState.expenses
+          : appState.expenses.filter((e) => e.category === currentFilter);
+
+      const sorted = [...filtered].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
+      countBadge.textContent = `${sorted.length} ${sorted.length === 1 ? 'item' : 'itens'}`;
+
+      if (sorted.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
+            <p class="text-3xl mb-2">🧾</p>
+            <p class="text-sm font-bold text-slate-700">Nenhum gasto lançado ainda</p>
+            <p class="text-xs text-slate-500 mt-1">Tire uma foto da nota fiscal ou faça um lançamento manual para acompanhar seus gastos.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      sorted.forEach((expense) => {
+        const cat = FLAT_CATEGORIES[expense.category] || { icon: '💸', shortLabel: 'Outros' };
+        const el = document.createElement('div');
+        el.className = 'bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 flex items-center gap-3';
+        el.innerHTML = `
+          <div class="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center text-xl shrink-0">
+            ${cat.icon}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5">
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHTML(expense.description)}</p>
+              ${
+                expense.isPhoto
+                  ? '<span class="shrink-0 text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">📸 Foto</span>'
+                  : ''
+              }
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">${cat.shortLabel} • ${formatDateBR(expense.date)}</p>
+          </div>
+          <div class="text-right shrink-0 flex items-center gap-2">
+            <p class="text-sm font-extrabold text-slate-900">${formatBRL(expense.amount)}</p>
+            <button type="button" data-delete-id="${expense.id}" class="btn-delete w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition" title="Excluir gasto">
+              🗑️
+            </button>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+
+      container.querySelectorAll('.btn-delete').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-delete-id'));
+          appState.expenses = appState.expenses.filter((e) => e.id !== id);
+          saveState();
+          renderAll();
+          showToast('Gasto removido.');
+        });
+      });
+    }
+
+    function escapeHTML(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    // =========================================================================
+    // NAVEGAÇÃO POR ABAS
+    // =========================================================================
+    function switchTab(tabName) {
+      ['resumo', 'escanear', 'historico'].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isCurrent = btn.getAttribute('data-tab') === tabName;
+        if (btn.getAttribute('data-tab') !== 'escanear') {
+          btn.classList.toggle('text-emerald-600', isCurrent);
+          btn.classList.toggle('font-semibold', isCurrent);
+          btn.classList.toggle('text-slate-400', !isCurrent);
+          btn.classList.toggle('font-medium', !isCurrent);
+        }
+      });
+    }
+
+    // =========================================================================
+    // LEITURA DE NOTA FISCAL COM GEMINI API (IMAGE UNDERSTANDING)
+    // =========================================================================
+    async function fetchWithBackoff(url, options, maxRetries = 3) {
+      let delay = 1000;
+      for (let i = 0; i < maxRetries; i++) {
+        const response = await fetch(url, options);
+        if (response.ok) return response;
+        if (response.status === 429 && i < maxRetries - 1) {
+          await new Promise((r) => setTimeout(r, delay));
+          delay *= 2;
+          continue;
+        }
+        return response;
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const base64 = dataUrl.split(',')[1];
+          resolve({ dataUrl, base64, mimeType: file.type || 'image/jpeg' });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function analyzeReceiptImage(file) {
+      const loading = document.getElementById('loading-overlay');
+      loading.classList.remove('hidden');
+
+      try {
+        const { dataUrl, base64, mimeType } = await fileToBase64(file);
+
+        const prompt = `Analise esta imagem de nota fiscal / cupom fiscal / comprovante brasileiro e extraia as informações em JSON estrito com os campos:
+- amount: valor total pago (número decimal, ex: 145.90). Se não encontrar, use 0.
+- description: nome do estabelecimento ou descrição curta do gasto (ex: "Posto Ipiranga", "Restaurante Sabor", "Supermercado Nacional").
+- date: data da compra no formato YYYY-MM-DD (se não estiver legível, use "${todayISO()}").
+- category: classifique exatamente em UMA destas chaves:
+  - "aluguel_financiamento" (aluguel, condomínio, financiamento de imóvel)
+  - "energia_agua_internet" (conta de luz, água, gás, internet residencial)
+  - "mercado" (supermercado, minimercado, feira, açougue, padaria para casa)
+  - "fora" (restaurante, almoço, jantar, lancheria, delivery, café)
+  - "combustivel" (posto de gasolina, etanol, diesel, uber, estacionamento, pedágio)
+  - "ferramentas_manutencao" (ferramentas, oficina, peças, manutenção do carro ou casa, material técnico)
+  - "assinaturas" (celular, recarga, streaming, software, assinaturas)
+  - "lazer" (cinema, passeios, compras pessoais, presentes, imprevistos)`;
+
+        const payload = {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: prompt },
+                {
+                  inlineData: {
+                    mimeType: mimeType,
+                    data: base64,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                amount: { type: 'NUMBER' },
+                description: { type: 'STRING' },
+                date: { type: 'STRING' },
+                category: {
+                  type: 'STRING',
+                  enum: [
+                    'aluguel_financiamento',
+                    'energia_agua_internet',
+                    'mercado',
+                    'fora',
+                    'combustivel',
+                    'ferramentas_manutencao',
+                    'assinaturas',
+                    'lazer',
+                  ],
+                },
+              },
+              propertyOrdering: ['amount', 'description', 'date', 'category'],
+            },
+          },
+        };
+
+        const apiKey = '';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        const response = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        const result = await response.json();
+        const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+        if (!jsonText) {
+          throw new Error('Resposta vazia da IA');
+        }
+
+        const parsed = JSON.parse(jsonText);
+
+        openExpenseModal({
+          isPhoto: true,
+          previewUrl: dataUrl,
+          amount: parsed.amount || '',
+          description: parsed.description || 'Compra via Nota Fiscal',
+          date: parsed.date || todayISO(),
+          category: FLAT_CATEGORIES[parsed.category] ? parsed.category : 'lazer',
+        });
+      } catch (err) {
+        console.error(err);
+        // Mesmo em caso de erro de rede/leitura, abre o modal com a foto para preenchimento rápido
+        try {
+          const { dataUrl } = await fileToBase64(file);
+          openExpenseModal({
+            isPhoto: true,
+            previewUrl: dataUrl,
+            amount: '',
+            description: '',
+            date: todayISO(),
+            category: 'mercado',
+          });
+          showToast('Não foi possível ler automaticamente. Preencha os dados.', 'error');
+        } catch {
+          showToast('Erro ao carregar a imagem.', 'error');
+        }
+      } finally {
+        loading.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // MODAIS
+    // =========================================================================
+    function openExpenseModal({ isPhoto = false, previewUrl = '', amount = '', description = '', date = todayISO(), category = 'mercado' } = {}) {
+      document.getElementById('expense-modal-title').textContent = isPhoto ? 'Confirmar Nota Fiscal' : 'Novo Gasto Manual';
+      document.getElementById('input-amount').value = amount !== '' && amount !== 0 ? Number(amount).toFixed(2) : '';
+      document.getElementById('input-description').value = description;
+      document.getElementById('input-date').value = date || todayISO();
+      document.getElementById('input-category').value = category;
+      document.getElementById('input-is-photo').value = isPhoto ? 'true' : 'false';
+
+      const previewBox = document.getElementById('receipt-preview-box');
+      const previewImg = document.getElementById('receipt-preview-img');
+      if (isPhoto && previewUrl) {
+        previewImg.src = previewUrl;
+        previewBox.classList.remove('hidden');
+      } else {
+        previewBox.classList.add('hidden');
+        previewImg.src = '';
+      }
+
+      document.getElementById('expense-modal').classList.remove('hidden');
+    }
+
+    function closeExpenseModal() {
+      document.getElementById('expense-modal').classList.add('hidden');
+    }
+
+    function openLimitsModal() {
+      const form = document.getElementById('limits-form');
+      form.innerHTML = '';
+
+      Object.values(FLAT_CATEGORIES).forEach((cat) => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200';
+        div.innerHTML = `
+          <label for="limit-${cat.key}" class="text-xs font-semibold text-slate-800 flex items-center gap-1.5 flex-1">
+            <span>${cat.icon}</span>
+            <span>${cat.shortLabel}</span>
+          </label>
+          <div class="flex items-center gap-1 w-28">
+            <span class="text-xs text-slate-400 font-bold">R$</span>
+            <input id="limit-${cat.key}" data-limit-key="${cat.key}" type="number" step="1" min="0" value="${Number(appState.limits[cat.key] || 0)}"
+              class="w-full text-sm font-bold text-right text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        `;
+        form.appendChild(div);
+      });
+
+      document.getElementById('limits-modal').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      updateMonthBadge();
+      renderAll();
+
+      // Navegação inferior
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchTab(btn.getAttribute('data-tab'));
+        });
+      });
+
+      // Triggers de câmera e galeria
+      const cameraInput = document.getElementById('receipt-file-input');
+      const galleryInput = document.getElementById('receipt-gallery-input');
+
+      document.getElementById('btn-hero-scan').addEventListener('click', () => cameraInput.click());
+      document.getElementById('btn-open-camera').addEventListener('click', () => cameraInput.click());
+      document.getElementById('btn-open-gallery').addEventListener('click', () => galleryInput.click());
+
+      [cameraInput, galleryInput].forEach((input) => {
+        input.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) analyzeReceiptImage(file);
+          input.value = '';
+        });
+      });
+
+      // Triggers manuais
+      document.getElementById('btn-hero-manual').addEventListener('click', () => openExpenseModal({ isPhoto: false }));
+      document.getElementById('btn-scan-manual').addEventListener('click', () => openExpenseModal({ isPhoto: false }));
+      document.getElementById('btn-close-expense-modal').addEventListener('click', closeExpenseModal);
+
+      // Salvar gasto
+      document.getElementById('expense-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById('input-amount').value);
+        const description = document.getElementById('input-description').value.trim();
+        const date = document.getElementById('input-date').value || todayISO();
+        const category = document.getElementById('input-category').value;
+        const isPhoto = document.getElementById('input-is-photo').value === 'true';
+
+        if (!amount || amount <= 0 || !description) {
+          showToast('Preencha um valor e descrição válidos.', 'error');
+          return;
+        }
+
+        appState.expenses.push({
+          id: Date.now(),
+          amount,
+          description,
+          date,
+          category,
+          isPhoto,
+        });
+
+        saveState();
+        renderAll();
+        closeExpenseModal();
+        showToast('Gasto lançado com sucesso!');
+      });
+
+      // Editar renda
+      document.getElementById('btn-edit-income').addEventListener('click', () => {
+        document.getElementById('input-income').value = Number(appState.income).toFixed(2);
+        document.getElementById('income-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-cancel-income').addEventListener('click', () => {
+        document.getElementById('income-modal').classList.add('hidden');
+      });
+      document.getElementById('income-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = parseFloat(document.getElementById('input-income').value);
+        if (isNaN(val) || val < 0) return;
+        appState.income = val;
+        saveState();
+        renderAll();
+        document.getElementById('income-modal').classList.add('hidden');
+        showToast('Renda atualizada!');
+      });
+
+      // Editar limites
+      document.getElementById('btn-edit-limits').addEventListener('click', openLimitsModal);
+      document.getElementById('btn-close-limits-modal').addEventListener('click', () => {
+        document.getElementById('limits-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-save-limits').addEventListener('click', () => {
+        document.querySelectorAll('#limits-form input[data-limit-key]').forEach((input) => {
+          const key = input.getAttribute('data-limit-key');
+          appState.limits[key] = Math.max(0, parseFloat(input.value) || 0);
+        });
+        saveState();
+        renderAll();
+        document.getElementById('limits-modal').classList.add('hidden');
+        showToast('Limites planejados atualizados!');
+      });
+    });
+  </script>
+</body>
+</html>
