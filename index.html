@@ -357,6 +357,10 @@
                 class="w-full text-sm font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             </div>
           </div>
+          <label id="next-month-box" class="flex items-start gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer">
+            <input id="input-next-month" type="checkbox" class="mt-0.5 w-4 h-4 shrink-0 accent-emerald-600" />
+            <span id="next-month-label">Contar no orçamento do mês seguinte</span>
+          </label>
           <p id="installments-hint" class="hidden text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2"></p>
 
           <button type="button" id="btn-attach" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm border border-slate-200">📎 Anexar comprovante</button>
@@ -770,6 +774,7 @@
           isPhoto: Boolean(e.isPhoto),
           ...(typeof e.billId === 'string' && e.billId ? { billId: e.billId.slice(0, 40) } : {}),
           ...(e.hasReceipt ? { hasReceipt: true } : {}),
+          ...(e.nextMonth ? { nextMonth: true } : {}),
           ...(typeof e.cardId === 'string' && e.cardId
             ? { cardId: e.cardId.slice(0, 40), installments: Math.min(48, Math.max(1, Math.round(Number(e.installments)) || 1)) }
             : {}),
@@ -980,7 +985,11 @@
     // Transforma cada gasto em lançamentos por mês (compra no cartão vira parcelas)
     function expandExpense(e) {
       const card = e.cardId ? appState.cards.find((c) => c.id === e.cardId) : null;
-      if (!card) return [{ ...e, original: e, part: 1, parts: 1 }];
+      if (!card) {
+        // "nextMonth": gasto feito agora, mas que conta no orçamento do mês seguinte
+        const budgetMonth = e.nextMonth ? shiftMonth(e.date.slice(0, 7), 1) : e.date.slice(0, 7);
+        return [{ ...e, original: e, part: 1, parts: 1, budgetMonth }];
+      }
       const parts = e.installments || 1;
       const cents = Math.round(e.amount * 100);
       const base = Math.floor(cents / parts);
@@ -995,13 +1004,14 @@
           part: k + 1,
           parts,
           amount: value / 100,
+          budgetMonth: month,
           date: `${month}-${String(payDay({ day: card.dueDay }, month)).padStart(2, '0')}`,
         };
       });
     }
 
     function monthEntries(month) {
-      return appState.expenses.flatMap(expandExpense).filter((e) => e.date.startsWith(month));
+      return appState.expenses.flatMap(expandExpense).filter((e) => e.budgetMonth === month);
     }
 
     function cardInvoice(card, month) {
@@ -1123,7 +1133,9 @@
       const received = entries.filter((i) => i.received).reduce((sum, i) => sum + i.amount, 0);
       const pending = income - received;
       const next = entries.find((i) => !i.received);
-      const inHand = received - totalSpent;
+      // Em mãos = recebido até hoje menos o que já foi gasto até hoje (parcelas futuras ainda não contam)
+      const spentSoFar = monthExpenses().filter((e) => e.date <= todayISO()).reduce((sum, e) => sum + e.amount, 0);
+      const inHand = received - spentSoFar;
       document.getElementById('summary-receipts').innerHTML = `
         <span class="text-slate-400">Em mãos <b class="${inHand < 0 ? 'text-rose-300' : 'text-white'}">${formatBRL(inHand)}</b></span>
         <span class="text-slate-400 text-right">${
@@ -1580,6 +1592,7 @@
             </div>
             <p class="text-xs text-slate-500 mt-0.5 truncate">${cat.shortLabel} • ${formatDateBR(expense.date)}${
               expense.card ? ` • ${expense.card.type === 'loja' ? '🛍️' : '💳'} ${escapeHTML(expense.card.name)}${expense.parts > 1 ? ` ${expense.part}/${expense.parts}` : ''}` : ''
+            }${expense.nextMonth && !expense.card ? ' • ↪ feito no mês anterior' : ''
             }</p>
           </div>
           <p class="shrink-0 text-sm font-extrabold text-slate-900">${formatBRL(expense.amount)}</p>
@@ -2065,9 +2078,30 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
       select.value = appState.cards.some((c) => c.id === selected) ? selected : '';
     }
 
+    let nextMonthTouched = false;
+
+    // Sugere "mês seguinte" quando já chegou o dinheiro reservado do mês que vem para esta categoria
+    // (ex.: vale-refeição do dia 25 usado no rancho)
+    function suggestNextMonth() {
+      const date = document.getElementById('input-date').value;
+      const category = document.getElementById('input-category').value;
+      if (!isValidDate(date) || document.getElementById('input-pay').value) return false;
+      const month = date.slice(0, 7);
+      const day = Number(date.slice(8, 10));
+      return settingsFor(month).incomes.some((i) => i.nextMonth && i.use === category && payDay(i, month) <= day);
+    }
+
     function updateInstallmentsUI() {
       const card = appState.cards.find((c) => c.id === document.getElementById('input-pay').value);
       document.getElementById('installments-box').classList.toggle('hidden', !card);
+      // Compra no cartão já cai em mês futuro; a opção vale só para pagamento à vista
+      document.getElementById('next-month-box').classList.toggle('hidden', Boolean(card));
+      const dateValue = document.getElementById('input-date').value;
+      if (isValidDate(dateValue)) {
+        if (!nextMonthTouched) document.getElementById('input-next-month').checked = suggestNextMonth();
+        const next = monthLabel(shiftMonth(dateValue.slice(0, 7), 1));
+        document.getElementById('next-month-label').innerHTML = `Contar no orçamento de <b>${next}</b> (ex.: rancho feito com o vale do mês que vem)`;
+      }
       const hint = document.getElementById('installments-hint');
       const date = document.getElementById('input-date').value;
       if (!card || !isValidDate(date)) {
@@ -2097,6 +2131,7 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
       billId = null,
       cardId = null,
       installments = 1,
+      nextMonth = null,
       hasReceipt = false,
       title = null,
     } = {}) {
@@ -2114,6 +2149,9 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
       fillBillOptions(billId);
       fillPayOptions(cardId);
       document.getElementById('input-installments').value = String(installments || 1);
+      // Ao editar, respeita o que foi salvo; num gasto novo, o app sugere
+      nextMonthTouched = editId !== null || nextMonth !== null;
+      document.getElementById('input-next-month').checked = Boolean(nextMonth);
       updateInstallmentsUI();
 
       if (attachment) {
@@ -2661,6 +2699,7 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
         const bill = appState.bills.find((b) => b.id === e.target.value);
         if (!bill) return;
         document.getElementById('input-category').value = bill.category;
+        updateInstallmentsUI();
         const desc = document.getElementById('input-description');
         if (!desc.value.trim()) desc.value = bill.name;
         const amount = document.getElementById('input-amount');
@@ -2687,6 +2726,7 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
         const id = isEdit ? editingId : Math.max(Date.now(), ...appState.expenses.map((item) => item.id + 1));
         const billId = document.getElementById('input-bill').value;
         const cardId = document.getElementById('input-pay').value;
+        const nextMonth = !cardId && document.getElementById('input-next-month').checked;
         const installments = Math.min(48, Math.max(1, Math.round(Number(document.getElementById('input-installments').value)) || 1));
         let hasReceipt = isEdit ? Boolean(appState.expenses.find((item) => item.id === id)?.hasReceipt) : false;
 
@@ -2714,6 +2754,8 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
           else delete next.billId;
           if (hasReceipt) next.hasReceipt = true;
           else delete next.hasReceipt;
+          if (nextMonth) next.nextMonth = true;
+          else delete next.nextMonth;
           if (cardId) Object.assign(next, { cardId, installments });
           else {
             delete next.cardId;
@@ -2733,7 +2775,7 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
           closeExpenseModal();
           return;
         }
-        const month = date.slice(0, 7);
+        const month = nextMonth ? shiftMonth(date.slice(0, 7), 1) : date.slice(0, 7);
         const moved = month !== selectedMonth ? ` em ${monthLabel(month)}` : '';
         if (!commitState({ ...appState, expenses }, isEdit ? `Gasto atualizado${moved}!` : `Gasto lançado${moved}!`)) return;
         closeExpenseModal();
@@ -2790,6 +2832,10 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
         document.getElementById(id).addEventListener('input', updateInstallmentsUI)
       );
       document.getElementById('input-pay').addEventListener('change', updateInstallmentsUI);
+      document.getElementById('input-category').addEventListener('change', updateInstallmentsUI);
+      document.getElementById('input-next-month').addEventListener('change', () => {
+        nextMonthTouched = true;
+      });
 
       // Contas fixas e avisos
       document.getElementById('btn-close-bills').addEventListener('click', closeBillsModal);
