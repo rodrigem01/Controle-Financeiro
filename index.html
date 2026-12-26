@@ -550,7 +550,11 @@
     const STORAGE_KEY = 'elizandro_finance_app_v1';
     const API_KEY_STORAGE = 'elizandro_finance_gemini_key';
     // Tenta o primeiro; se a conta não tiver acesso ou cota, tenta os seguintes
-    const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'];
+    // O Flash-Lite pensa pouco e responde rápido, o que basta para ler notas
+    const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+    // Menor nível de "raciocínio" aceito por cada modelo (menos espera)
+    const THINKING_LEVEL = { 'gemini-3.5-flash-lite': 'minimal', 'gemini-3.8-flash': 'low', 'gemini-3.6-flash': 'minimal' };
+    const MODEL_TIMEOUT_MS = 25000;
     const MODEL_STORAGE = 'elizandro_finance_gemini_model';
 
     const DEFAULT_STATE = {
@@ -1702,7 +1706,7 @@
           const canRetry = response.status === 429 || response.status >= 500;
           if (response.ok || !canRetry || isLast) return response;
         } catch (err) {
-          if (err.name === 'AbortError' || isLast) throw err;
+          if (options.signal?.aborted || isLast) throw err;
         }
         await new Promise((r) => setTimeout(r, delay));
         delay *= 2;
@@ -1772,12 +1776,39 @@
       const models = [...new Set([saved, ...GEMINI_MODELS].filter((m) => GEMINI_MODELS.includes(m)))];
       let lastError = null;
       for (const model of models) {
-        const response = await fetchWithBackoff(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body: JSON.stringify(payload),
-          signal,
-        });
+        const send = (withThinking) => {
+          const body = structuredClone(payload);
+          if (withThinking) {
+            body.generationConfig = { ...(body.generationConfig || {}), thinkingConfig: { thinkingLevel: THINKING_LEVEL[model] } };
+          }
+          // Cada modelo tem um tempo máximo; se demorar, passa para o próximo
+          const attemptSignal =
+            typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function'
+              ? AbortSignal.any([signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)])
+              : signal;
+          return fetchWithBackoff(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body: JSON.stringify(body),
+            signal: attemptSignal,
+          });
+        };
+        let response;
+        try {
+          response = await send(true);
+          // Se o modelo não aceitar o ajuste de raciocínio, tenta sem ele
+          if (response.status === 400) {
+            const peek = await response.clone().text().catch(() => '');
+            if (/thinking/i.test(peek)) response = await send(false);
+          }
+        } catch (err) {
+          if (signal.aborted) throw err;
+          if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+            lastError = new ReceiptError(`O Gemini demorou demais para responder (${model}).`);
+            continue;
+          }
+          throw err;
+        }
         if (response.ok) {
           try {
             localStorage.setItem(MODEL_STORAGE, model);
@@ -1802,12 +1833,14 @@
         }`;
       };
       if (!key) return show('Cole a chave primeiro.', false);
-      show('Testando...', true);
+      show('Testando... pode levar alguns segundos.', true);
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
+      const timeout = setTimeout(() => controller.abort(), 80000);
+      const started = Date.now();
       try {
         const { model } = await callGemini({ contents: [{ role: 'user', parts: [{ text: 'Responda só: ok' }] }] }, key, controller.signal);
-        show(`✓ Chave funcionando (modelo ${model}).${key !== getApiKey() ? ' Toque em Salvar chave.' : ''}`, true);
+        const secs = ((Date.now() - started) / 1000).toFixed(1).replace('.', ',');
+        show(`✓ Chave funcionando (modelo ${model}, ${secs} s).${key !== getApiKey() ? ' Toque em Salvar chave.' : ''}`, true);
       } catch (err) {
         if (err instanceof ReceiptError) show(`✗ ${err.message}`, false);
         else if (err.name === 'AbortError') show('✗ O Gemini demorou demais para responder.', false);
@@ -1837,7 +1870,7 @@
 
       loading.classList.remove('hidden');
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 90000);
+      const timeout = setTimeout(() => controller.abort(), 85000);
 
       try {
         const bills = appState.bills;
