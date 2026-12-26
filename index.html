@@ -1850,6 +1850,25 @@
       }
     }
 
+    // Corrige datas lidas com o ano errado (ex.: "23/12/26" lido como 2023).
+    // Notas e comprovantes são de até ~1 ano atrás e nunca do futuro distante.
+    function fixReceiptDate(value) {
+      const today = todayISO();
+      if (!isValidDate(value)) return today;
+      const toDate = (iso) => new Date(`${iso}T12:00:00`);
+      const days = (toDate(today) - toDate(value)) / 86400000;
+      if (days >= -7 && days <= 400) return value;
+      // Mantém dia e mês e usa o ano atual (ou o anterior, se ficaria no futuro)
+      const monthDay = value.slice(5);
+      for (const year of [Number(today.slice(0, 4)), Number(today.slice(0, 4)) - 1]) {
+        const candidate = `${year}-${monthDay}`;
+        if (!isValidDate(candidate)) continue;
+        const diff = (toDate(today) - toDate(candidate)) / 86400000;
+        if (diff >= -7 && diff <= 400) return candidate;
+      }
+      return today;
+    }
+
     // Lê uma foto de nota, um comprovante (imagem ou PDF) ou um texto de Pix
     async function analyzeReceipt({ file = null, text = '', shared = false } = {}) {
       const loading = document.getElementById('loading-overlay');
@@ -1877,7 +1896,7 @@
         const prompt = `Analise este documento brasileiro. Pode ser nota fiscal, cupom fiscal, boleto pago ou comprovante de Pix, transferência ou pagamento. Extraia em JSON estrito:
 - amount: valor total pago (número decimal, ex: 145.90). Se não encontrar, use 0.
 - description: nome do estabelecimento; em comprovante de Pix/transferência/boleto, o nome de quem recebeu ou da empresa da conta (ex: "Posto Ipiranga", "CEEE Equatorial", "Corsan").
-- date: data do pagamento ou da compra no formato YYYY-MM-DD (se não estiver legível, use "${todayISO()}").
+- date: data do pagamento ou da compra no formato YYYY-MM-DD. Hoje é ${todayISO()}. Datas brasileiras vêm como DIA/MÊS/ANO; ano com 2 dígitos é 20XX (ex.: 23/12/26 = 2026-12-23). A data quase sempre é recente; se não estiver legível, use "${todayISO()}".
 - category: classifique exatamente em UMA destas chaves:
   - "aluguel_financiamento" (aluguel, condomínio, financiamento ou prestação de imóvel)
   - "energia_agua_internet" (conta de luz, água, gás, internet residencial)
@@ -1929,6 +1948,7 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
           throw new ReceiptError('A IA respondeu num formato inesperado. Preencha os dados.');
         }
         const bill = bills.find((b) => b.id === parsed.bill);
+        const receiptDate = fixReceiptDate(parsed.date);
 
         openExpenseModal({
           isPhoto: !shared && Boolean(attachment),
@@ -1938,11 +1958,12 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
           title,
           amount: Number(parsed.amount) > 0 ? Number(parsed.amount) : bill?.amount || '',
           description: parsed.description || bill?.name || 'Pagamento',
-          date: isValidDate(parsed.date) ? parsed.date : todayISO(),
+          date: receiptDate,
           category: bill ? bill.category : Object.hasOwn(FLAT_CATEGORIES, parsed.category) ? parsed.category : 'lazer',
           billId: bill ? bill.id : null,
         });
-        if (bill) showToast(`Comprovante de ${bill.name} identificado!`);
+        if (receiptDate !== parsed.date) showToast(`Data ajustada para ${formatDateBR(receiptDate)}. Confira antes de salvar.`, 'error');
+        else if (bill) showToast(`Comprovante de ${bill.name} identificado!`);
       } catch (err) {
         console.error(err);
         // Mesmo em caso de erro, abre o formulário com o arquivo para preenchimento rápido
