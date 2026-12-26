@@ -204,11 +204,12 @@
       <section id="tab-cartoes" class="hidden animate-fade-in space-y-4">
         <div class="flex items-center justify-between px-1">
           <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Cartões e Lojas</h2>
-          <button id="btn-edit-cards" type="button" class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-full transition">Cadastrar</button>
+          <button id="btn-edit-cards" type="button" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-full transition">✎ Editar cartões</button>
         </div>
+        <button id="btn-new-card" type="button" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] transition text-slate-950 font-bold py-3.5 rounded-xl text-sm shadow-md shadow-emerald-500/20">💳 Cadastrar cartão ou loja</button>
         <div id="cards-summary"></div>
         <div id="cards-container" class="space-y-3"></div>
-        <button id="btn-card-purchase" type="button" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl text-sm">＋ Lançar compra no cartão ou loja</button>
+        <button id="btn-card-purchase" type="button" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl text-sm">🛒 Lançar compra feita no cartão</button>
         <p class="text-[11px] text-slate-500 px-1 leading-relaxed">As parcelas entram no "Gasto Real" do mês em que a fatura vence, cada uma na sua categoria. "Pagar fatura" só marca como paga, sem contar o valor de novo.</p>
       </section>
 
@@ -416,7 +417,7 @@
     <div id="cards-modal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 hidden flex items-end sm:items-center justify-center">
       <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] flex flex-col animate-fade-in">
         <div class="flex items-center justify-between">
-          <h3 class="text-base font-bold text-slate-900">Cartões e Lojas</h3>
+          <h3 id="cards-modal-title" class="text-base font-bold text-slate-900">Cartões e Lojas</h3>
           <button type="button" id="btn-close-cards" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
         </div>
         <p class="text-xs text-slate-500 mt-1 mb-3">Os dias de fechamento e vencimento estão na fatura. Na loja (crediário ou carnê), a 1ª parcela vence no mês seguinte à compra.</p>
@@ -1325,7 +1326,8 @@
       const cards = appState.cards;
       const summary = document.getElementById('cards-summary');
       const container = document.getElementById('cards-container');
-      document.getElementById('btn-edit-cards').textContent = cards.length ? 'Editar' : 'Cadastrar';
+      document.getElementById('btn-edit-cards').classList.toggle('hidden', cards.length === 0);
+      document.getElementById('btn-new-card').textContent = cards.length ? '＋ Cadastrar outro cartão ou loja' : '💳 Cadastrar cartão ou loja';
       document.getElementById('btn-card-purchase').classList.toggle('hidden', cards.length === 0);
       if (!cards.length) {
         summary.innerHTML = '';
@@ -1333,7 +1335,7 @@
           <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
             <p class="text-3xl mb-2">💳</p>
             <p class="text-sm font-bold text-slate-700">Nenhum cartão ou loja cadastrado</p>
-            <p class="text-xs text-slate-500 mt-1">Cadastre seus cartões de crédito e lojas com crediário para acompanhar faturas e parcelas.</p>
+            <p class="text-xs text-slate-500 mt-1">Toque em <b>Cadastrar cartão ou loja</b> acima. Depois de cadastrar, você lança as compras e acompanha as faturas aqui.</p>
           </div>`;
         return;
       }
@@ -2369,11 +2371,13 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
       row.querySelector('.card-name').focus();
     }
 
-    function openCardsModal() {
+    // addNew: abre já com um cartão novo em branco para preencher
+    function openCardsModal(addNew = false) {
       document.getElementById('card-rows').innerHTML = '';
       appState.cards.forEach(addCardRow);
+      document.getElementById('cards-modal-title').textContent = addNew ? 'Cadastrar Cartão ou Loja' : 'Editar Cartões e Lojas';
       document.getElementById('cards-modal').classList.remove('hidden');
-      if (appState.cards.length === 0) newCardRow();
+      if (addNew || appState.cards.length === 0) newCardRow();
     }
 
     function closeCardsModal() {
@@ -2807,7 +2811,8 @@ ${bills.map((b) => `  - "${b.id}" = ${JSON.stringify(b.name)}`).join('\n')}`
       });
 
       // Cartões e lojas
-      document.getElementById('btn-edit-cards').addEventListener('click', openCardsModal);
+      document.getElementById('btn-edit-cards').addEventListener('click', () => openCardsModal(false));
+      document.getElementById('btn-new-card').addEventListener('click', () => openCardsModal(true));
       document.getElementById('btn-close-cards').addEventListener('click', closeCardsModal);
       document.getElementById('btn-add-card').addEventListener('click', newCardRow);
       document.getElementById('cards-form').addEventListener('submit', (e) => {
